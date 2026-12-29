@@ -22,6 +22,8 @@ RUN groupadd --system --gid 1001 nodejs \
 COPY --from=builder --chown=hawklearn:nodejs /app/site/dist ./site/dist
 COPY --chown=hawklearn:nodejs server.mjs ./server.mjs
 COPY --chown=hawklearn:nodejs server ./server
+# The MCP server reads lessons at run time; the site bundles its own copy.
+COPY --chown=hawklearn:nodejs lessons ./lessons
 COPY --chown=hawklearn:nodejs .hawk ./.hawk
 COPY --chown=hawklearn:nodejs scripts/deploy-check.mjs ./scripts/deploy-check.mjs
 USER hawklearn

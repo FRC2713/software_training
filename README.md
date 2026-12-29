@@ -22,6 +22,13 @@ no install required).
   site as `ghcr.io/frc2713/hawk-learn`, published on every push to `main` via
   [`.github/workflows/docker.yml`](.github/workflows/docker.yml).
 
+## Connect an AI assistant
+
+Add `https://learn.redhawkrobotics.org/mcp` to an MCP client. It can list, search
+and read the lessons, so it can teach from them. There's no sign-in, because it
+serves only the lessons in this public repo. It can't see anyone's progress or run
+code.
+
 ## Running the site locally
 
 ```
