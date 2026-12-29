@@ -66,6 +66,11 @@ folder until it's restarted.
     Capstone 2 — upgrading that same Capstone 1 mechanism) runs 26–34.
   - `lessons/parked/` holds withdrawn drafts. The site's glob only matches
     `lessons/*/README.md`, so anything nested a level deeper never renders.
+- `server.mjs` + `server/` — the production server. `server/mcp.mjs` is a public,
+  read-only MCP endpoint at `/mcp`; never add progress, names or code runs to it.
+  `server/lessons.mjs` parses lessons for it and must split pages exactly as
+  `site/src/lib/lessons.ts` does, so change both together. Test with
+  `node --test server/test_mcp.mjs`.
 - `site/` — the React + TypeScript + Vite app. See `site/README.md` for the
   Vite/Oxlint template notes.
 

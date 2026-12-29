@@ -2,6 +2,8 @@ import { createReadStream, statSync } from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadLessons } from './server/lessons.mjs'
+import { createMcp } from './server/mcp.mjs'
 import { openProgressDb } from './server/progress-db.mjs'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
@@ -17,6 +19,12 @@ const trustProxy = process.env.HAWK_SUITE_TRUST_PROXY === 'true'
 const expectedTeamId = process.env.HAWK_SUITE_TEAM_ID || ''
 
 const progressDb = openProgressDb(path.join(dataDir, 'progress.db'))
+
+const mcp = createMcp({
+  lessons: loadLessons(path.resolve(process.env.LESSONS_DIR || path.join(rootDir, 'lessons'))),
+  siteUrl: process.env.APP_URL || `http://localhost:${port}`,
+  version: revision,
+})
 
 const LESSON_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,99}$/
 
@@ -288,6 +296,32 @@ async function handleRunApi(req, res, isMaze) {
   }
 }
 
+// Open to anyone, with no identity read: see server/mcp.mjs.
+async function handleMcp(req, res, method) {
+  if (method !== 'POST') {
+    sendJson(res, 405, { error: 'This MCP endpoint accepts POST requests.' }, { Allow: 'POST' })
+    return
+  }
+  if ((req.headers['content-type'] || '').split(';')[0].trim() !== 'application/json') {
+    sendJson(res, 415, { error: 'Content-Type must be application/json.' })
+    return
+  }
+  let message
+  try {
+    message = await readJsonBody(req)
+  } catch (err) {
+    sendJson(res, err.status || 400, { error: err.message || 'Bad request' })
+    return
+  }
+  const reply = mcp(message)
+  if (reply) {
+    sendJson(res, 200, reply)
+    return
+  }
+  res.writeHead(202, { 'Cache-Control': 'no-store' })
+  res.end()
+}
+
 function sendFile(res, filePath, method, cacheControl) {
   const stat = statSync(filePath)
   const ext = path.extname(filePath).toLowerCase()
@@ -322,6 +356,11 @@ const server = http.createServer((req, res) => {
   } catch {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' })
     res.end('Bad Request')
+    return
+  }
+
+  if (pathname === '/mcp') {
+    void handleMcp(req, res, method)
     return
   }
 
