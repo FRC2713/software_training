@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { AppSidebar } from './components/AppSidebar'
@@ -5,7 +6,12 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/s
 import { getLesson, lessonNumber } from '@/lib/lessons'
 import { ProgressProvider, useProgress } from '@/lib/progress'
 import { LessonIndex } from './routes/LessonIndex'
-import { LessonView } from './routes/LessonView'
+import { Loading } from '@/components/Loading'
+
+// The markdown renderer, code editor and playgrounds are most of the site's
+// JavaScript, and the lesson list needs none of them.
+const loadLessonView = () => import('./routes/LessonView')
+const LessonView = lazy(() => loadLessonView().then((m) => ({ default: m.LessonView })))
 
 function HeaderBreadcrumb() {
   const { pathname } = useLocation()
@@ -88,6 +94,13 @@ function HeaderProgress() {
 }
 
 function App() {
+  // Fetch the lesson page once the list is up, so opening one doesn't wait. A
+  // failure here doesn't matter: opening a lesson asks again.
+  useEffect(() => {
+    const timer = setTimeout(() => void loadLessonView().catch(() => {}), 1000)
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
     <HashRouter>
       <ProgressProvider>
@@ -100,11 +113,13 @@ function App() {
               <HeaderBreadcrumb />
               <HeaderProgress />
             </header>
-            <Routes>
-              <Route path="/" element={<LessonIndex />} />
-              <Route path="/lesson/:slug" element={<LessonView />} />
-              <Route path="/lesson/:slug/:page" element={<LessonView />} />
-            </Routes>
+            <Suspense fallback={<Loading className="mx-5 mt-7 min-h-96" />}>
+              <Routes>
+                <Route path="/" element={<LessonIndex />} />
+                <Route path="/lesson/:slug" element={<LessonView />} />
+                <Route path="/lesson/:slug/:page" element={<LessonView />} />
+              </Routes>
+            </Suspense>
           </SidebarInset>
         </SidebarProvider>
       </ProgressProvider>

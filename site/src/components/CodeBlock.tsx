@@ -1,22 +1,17 @@
-import { useMemo } from 'react'
-import CodeMirror, { EditorView } from '@uiw/react-codemirror'
-import { python } from '@codemirror/lang-python'
-import { oneDark } from '@codemirror/theme-one-dark'
-import { editorTheme, usePrefersDark } from '@/lib/editorTheme'
+import { lazy, Suspense } from 'react'
+
+const CodeBlockEditor = lazy(() =>
+  import('@/components/CodeBlockEditor').then((m) => ({ default: m.CodeBlockEditor })),
+)
 
 // A read-only, syntax-highlighted rendering of a fenced code block in the prose.
 // Python blocks get language highlighting + line numbers; other fences (e.g.
-// ```text``` output samples) get the same themed surface without either.
+// ```text``` output samples) get the same themed surface without either. The
+// code is readable while the highlighter downloads, at the same size, so the
+// page doesn't jump when it arrives.
 export function CodeBlock({ code, language }: { code: string; language?: string }) {
-  const dark = usePrefersDark()
   const isPython = language === 'python'
   const label = isPython ? 'Python example' : language ? `${language} example` : 'Output'
-
-  const extensions = useMemo(() => {
-    const ext = [editorTheme, EditorView.lineWrapping]
-    if (isPython) ext.unshift(python())
-    return ext
-  }, [isPython])
 
   return (
     <div className="not-prose my-4 overflow-hidden rounded-lg border border-border bg-[var(--code-bg)]">
@@ -25,19 +20,15 @@ export function CodeBlock({ code, language }: { code: string; language?: string 
           {label}
         </span>
       </div>
-      <CodeMirror
-        value={code}
-        editable={false}
-        extensions={extensions}
-        theme={dark ? oneDark : 'light'}
-        basicSetup={{
-          lineNumbers: isPython,
-          foldGutter: false,
-          highlightActiveLine: false,
-          highlightActiveLineGutter: false,
-          autocompletion: false,
-        }}
-      />
+      <Suspense
+        fallback={
+          <pre className="px-2 py-3 font-mono text-[14.5px] leading-[1.55] whitespace-pre-wrap text-foreground">
+            {code}
+          </pre>
+        }
+      >
+        <CodeBlockEditor code={code} isPython={isPython} />
+      </Suspense>
     </div>
   )
 }
