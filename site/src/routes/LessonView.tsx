@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { ArrowRight, Blocks, Check, Circle, Compass, GitBranch } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
@@ -15,17 +15,30 @@ import {
   stripBlocksFence,
 } from '@/lib/lessons'
 import { useProgress } from '@/lib/progress'
-import { JavaRunner } from '@/components/JavaRunner'
 import { CodeBlock } from '@/components/CodeBlock'
-import { BlockPlayground } from '@/components/BlockPlayground'
-import { FlowchartPlayground } from '@/components/FlowchartPlayground'
-import { MazePlayground } from '@/components/MazePlayground'
-import { StatePlayground } from '@/components/StatePlayground'
+import { Loading } from '@/components/Loading'
 import { isFlowchartPreset } from '@/lib/flowchartPresets'
 import { isStatePreset } from '@/lib/statePresets'
 import { PageNav } from '@/components/PageNav'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+
+// Each playground loads only on a page that has it.
+const JavaRunner = lazy(() =>
+  import('@/components/JavaRunner').then((m) => ({ default: m.JavaRunner })),
+)
+const BlockPlayground = lazy(() =>
+  import('@/components/BlockPlayground').then((m) => ({ default: m.BlockPlayground })),
+)
+const FlowchartPlayground = lazy(() =>
+  import('@/components/FlowchartPlayground').then((m) => ({ default: m.FlowchartPlayground })),
+)
+const MazePlayground = lazy(() =>
+  import('@/components/MazePlayground').then((m) => ({ default: m.MazePlayground })),
+)
+const StatePlayground = lazy(() =>
+  import('@/components/StatePlayground').then((m) => ({ default: m.StatePlayground })),
+)
 
 // Fenced code blocks in the prose render read-only through CodeMirror (same
 // syntax highlighting + line numbers as the playground); the runnable copy of
@@ -179,42 +192,44 @@ export function LessonView() {
         </article>
         {hasPlayground && (
           <div className="w-full min-w-0 lg:sticky lg:top-20">
-            {maze ? (
-              <>
-                <h2 className="brand-subheading mb-3 flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
-                  <Compass className="size-4 text-[var(--emphasis)]" aria-hidden="true" />
-                  Maze playground
-                </h2>
-                <MazePlayground
+            <Suspense fallback={<Loading className="min-h-96" />}>
+              {maze ? (
+                <>
+                  <h2 className="brand-subheading mb-3 flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
+                    <Compass className="size-4 text-[var(--emphasis)]" aria-hidden="true" />
+                    Maze playground
+                  </h2>
+                  <MazePlayground
+                    key={`${lesson.slug}-${pageIndex}`}
+                    solver={mazeSolver(currentPage.markdown)}
+                  />
+                </>
+              ) : preset && isStatePreset(preset) ? (
+                <>
+                  <h2 className="brand-subheading mb-3 flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
+                    <GitBranch className="size-4 text-[var(--emphasis)]" aria-hidden="true" />
+                    State machine
+                  </h2>
+                  <StatePlayground key={`${lesson.slug}-${pageIndex}-${preset}`} preset={preset} />
+                </>
+              ) : preset && isFlowchartPreset(preset) ? (
+                <FlowchartPlayground key={`${lesson.slug}-${pageIndex}-${preset}`} preset={preset} />
+              ) : preset ? (
+                <>
+                  <h2 className="brand-subheading mb-3 flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
+                    <Blocks className="size-4 text-[var(--emphasis)]" aria-hidden="true" />
+                    Block editor
+                  </h2>
+                  <BlockPlayground key={`${lesson.slug}-${pageIndex}-${preset}`} preset={preset} />
+                </>
+              ) : (
+                <JavaRunner
                   key={`${lesson.slug}-${pageIndex}`}
-                  solver={mazeSolver(currentPage.markdown)}
+                  initialCode={snippet!.code}
+                  storageKey={`frc2713-playground:${lesson.slug}:${pageIndex + 1}`}
                 />
-              </>
-            ) : preset && isStatePreset(preset) ? (
-              <>
-                <h2 className="brand-subheading mb-3 flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
-                  <GitBranch className="size-4 text-[var(--emphasis)]" aria-hidden="true" />
-                  State machine
-                </h2>
-                <StatePlayground key={`${lesson.slug}-${pageIndex}-${preset}`} preset={preset} />
-              </>
-            ) : preset && isFlowchartPreset(preset) ? (
-              <FlowchartPlayground key={`${lesson.slug}-${pageIndex}-${preset}`} preset={preset} />
-            ) : preset ? (
-              <>
-                <h2 className="brand-subheading mb-3 flex items-center gap-2 text-sm uppercase tracking-wider text-foreground">
-                  <Blocks className="size-4 text-[var(--emphasis)]" aria-hidden="true" />
-                  Block editor
-                </h2>
-                <BlockPlayground key={`${lesson.slug}-${pageIndex}-${preset}`} preset={preset} />
-              </>
-            ) : (
-              <JavaRunner
-                key={`${lesson.slug}-${pageIndex}`}
-                initialCode={snippet!.code}
-                storageKey={`frc2713-playground:${lesson.slug}:${pageIndex + 1}`}
-              />
-            )}
+              )}
+            </Suspense>
           </div>
         )}
       </div>
