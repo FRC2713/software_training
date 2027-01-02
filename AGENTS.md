@@ -39,8 +39,8 @@ folder until it's restarted.
   - Frontmatter (`title`, `goal`, `order`) is required and drives sorting/display.
   - Every top-level `# heading` starts a new page in the site — anything
     smaller (`##`, `###`) stays within the current page. This is not a
-    markdown convention, it's what `splitIntoPages` in `site/src/lib/lessons.ts`
-    literally parses on.
+    markdown convention, it's what `splitIntoPages` in
+    `server/parse-lessons.mjs` literally parses on.
   - ` ```java ` fences are live/runnable, not decoration — only the first one
     per page becomes "the" runnable snippet (`firstJavaSnippet`). Use
     ` ```text ` for output samples or pseudocode that shouldn't be executable.
@@ -68,8 +68,8 @@ folder until it's restarted.
     `lessons/*/README.md`, so anything nested a level deeper never renders.
 - `server.mjs` + `server/` — the production server. `server/mcp.mjs` is a public,
   read-only MCP endpoint at `/mcp`; never add progress, names or code runs to it.
-  `server/lessons.mjs` parses lessons for it and must split pages exactly as
-  `site/src/lib/lessons.ts` does, so change both together. Test with
+  `server/parse-lessons.mjs` turns READMEs into numbered lessons and pages for
+  both this and the site, so page numbers always agree. Test with
   `node --test server/test_mcp.mjs`.
 - `site/` — the React + TypeScript + Vite app. See `site/README.md` for the
   Vite/Oxlint template notes.
@@ -78,11 +78,10 @@ folder until it's restarted.
 
 - **Lesson loading** (`site/src/lib/lessons.ts`): uses Vite's `import.meta.glob`
   to eagerly load every `lessons/*/README.md` as raw text at build time — there
-  is no runtime fetch. It hand-rolls a minimal frontmatter parser (flat scalar
-  fields only, no nested YAML) and splits each file into pages by top-level
-  heading. This is the single source of truth for how lesson content becomes
-  site data; both `LessonIndex` and `LessonView` read from `lessons`/`getLesson`
-  here.
+  is no runtime fetch. `server/parse-lessons.mjs` hand-rolls a minimal
+  frontmatter parser (flat scalar fields only, no nested YAML) and splits each
+  file into pages by top-level heading. `LessonIndex` and `LessonView` both read
+  from `lessons`/`getLesson` here.
 - **Java execution** (`site/src/lib/javaRuntime.ts`): the only file that knows
   CheerpJ exists. Lazily injects CheerpJ 4.3's `loader.js` from the
   cjrtnc.leaningtech.com CDN on first run (free Community License requires

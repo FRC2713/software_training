@@ -5,6 +5,7 @@ COPY site/package.json site/package-lock.json ./
 RUN npm ci
 WORKDIR /app
 COPY lessons ./lessons
+COPY server/parse-lessons.mjs ./server/parse-lessons.mjs
 COPY site ./site
 WORKDIR /app/site
 RUN npm run build
