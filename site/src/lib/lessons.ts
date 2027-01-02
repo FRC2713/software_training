@@ -1,25 +1,11 @@
-export interface LessonPage {
-  heading: string
-  markdown: string
-}
+import { parseLessons, type Lesson } from '../../../server/parse-lessons.mjs'
 
-export interface Lesson {
-  slug: string
-  title: string
-  goal: string
-  order: number
-  section: string
-  pages: LessonPage[]
-}
+export type { Lesson }
 
 export interface LessonSection {
   title: string
   lessons: Lesson[]
 }
-
-// Lessons without an explicit `section` fall into this bucket so they still
-// render somewhere rather than silently disappearing from grouped views.
-const UNSECTIONED = 'Lessons'
 
 // Every lesson's README.md doubles as its GitHub-facing docs and the site's
 // content source - see lessons/README.md for the authoring convention.
@@ -29,67 +15,9 @@ const rawLessonFiles = import.meta.glob('../../../lessons/*/README.md', {
   import: 'default',
 }) as Record<string, string>
 
-// A top-level `# Heading` starts a new page; anything deeper (`##`, `###`, ...)
-// stays within the current page.
-function splitIntoPages(body: string): LessonPage[] {
-  const pages: LessonPage[] = []
-  let heading = ''
-  let lines: string[] = []
-
-  const flush = () => {
-    const markdown = lines.join('\n').trim()
-    if (heading || markdown) pages.push({ heading, markdown })
-  }
-
-  for (const line of body.split('\n')) {
-    const match = /^#\s+(.*)$/.exec(line)
-    if (match) {
-      flush()
-      heading = match[1].trim()
-      lines = [`# ${heading}`]
-    } else {
-      lines.push(line)
-    }
-  }
-  flush()
-
-  return pages
-}
-
-function slugFromPath(path: string): string {
-  const parts = path.split('/')
-  return parts[parts.length - 2]
-}
-
-// Lessons only ever need a handful of flat scalar fields, so this reads just
-// enough YAML frontmatter to cover that instead of pulling in a full parser.
-function parseFrontmatter(raw: string): { data: Record<string, string>; content: string } {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw)
-  if (!match) return { data: {}, content: raw }
-
-  const data: Record<string, string> = {}
-  for (const line of match[1].split('\n')) {
-    const kv = /^(\w+):\s*(.*)$/.exec(line)
-    if (!kv) continue
-    data[kv[1]] = kv[2].trim().replace(/^(["'])(.*)\1$/, '$2')
-  }
-
-  return { data, content: raw.slice(match[0].length) }
-}
-
-export const lessons: Lesson[] = Object.entries(rawLessonFiles)
-  .map(([path, raw]) => {
-    const { data, content } = parseFrontmatter(raw)
-    return {
-      slug: slugFromPath(path),
-      title: data.title ?? slugFromPath(path),
-      goal: data.goal ?? '',
-      order: Number(data.order ?? 0),
-      section: data.section || UNSECTIONED,
-      pages: splitIntoPages(content),
-    }
-  })
-  .sort((a, b) => a.order - b.order)
+export const lessons: Lesson[] = parseLessons(
+  Object.entries(rawLessonFiles).map(([path, raw]) => ({ slug: path.split('/').at(-2)!, raw })),
+)
 
 // Lessons grouped into sections, with section order determined by the first
 // lesson (by `order`) that names each section. Both the index and the sidebar
@@ -105,14 +33,10 @@ export function getLesson(slug: string): Lesson | undefined {
   return lessons.find((lesson) => lesson.slug === slug)
 }
 
-// The displayed lesson number is derived from position in the sorted `lessons`
-// array (1-based), never stored in content. This is the single source of truth
-// for "what number is this lesson" - cards, the sidebar, and cross-reference
-// links all read it, so inserting/reordering a lesson (change its `order`) is
-// the only edit needed to renumber everything.
+// Cards, the sidebar, and cross-reference links all read a lesson's number from
+// here, so none of them can disagree about it.
 export function lessonNumber(slug: string): number {
-  const index = lessons.findIndex((lesson) => lesson.slug === slug)
-  return index === -1 ? 0 : index + 1
+  return getLesson(slug)?.number ?? 0
 }
 
 // The lesson that follows `slug` in `order`, or undefined if it's the last one.
