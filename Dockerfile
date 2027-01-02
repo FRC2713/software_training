@@ -10,6 +10,14 @@ COPY site ./site
 WORKDIR /app/site
 RUN npm run build
 
+FROM node:24-bookworm-slim AS server-deps
+# npm needs Git to fetch hawk-kit. The runtime image below doesn't include it.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 ARG APP_REVISION=development
@@ -21,7 +29,8 @@ RUN groupadd --system --gid 1001 nodejs \
   && mkdir -p /data \
   && chown hawklearn:nodejs /data
 COPY --from=builder --chown=hawklearn:nodejs /app/site/dist ./site/dist
-COPY --chown=hawklearn:nodejs server.mjs ./server.mjs
+COPY --from=server-deps --chown=hawklearn:nodejs /app/node_modules ./node_modules
+COPY --chown=hawklearn:nodejs package.json server.mjs ./
 COPY --chown=hawklearn:nodejs server ./server
 # The MCP server reads lessons at run time; the site bundles its own copy.
 COPY --chown=hawklearn:nodejs lessons ./lessons

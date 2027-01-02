@@ -2,6 +2,7 @@ import { createReadStream, statSync } from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createResolveUser } from './server/identity.mjs'
 import { loadLessons } from './server/lessons.mjs'
 import { createMcp } from './server/mcp.mjs'
 import { openProgressDb } from './server/progress-db.mjs'
@@ -15,8 +16,10 @@ const host = process.env.HOST || '0.0.0.0'
 const port = Number(process.env.PORT || 3000)
 const revision = process.env.APP_REVISION || 'development'
 const runnerUrl = (process.env.RUNNER_URL || '').replace(/\/+$/, '')
-const trustProxy = process.env.HAWK_SUITE_TRUST_PROXY === 'true'
-const expectedTeamId = process.env.HAWK_SUITE_TEAM_ID || ''
+const resolveUser = createResolveUser({
+  trustProxy: process.env.HAWK_SUITE_TRUST_PROXY === 'true',
+  teamId: process.env.HAWK_SUITE_TEAM_ID || '',
+})
 
 const progressDb = openProgressDb(path.join(dataDir, 'progress.db'))
 
@@ -139,34 +142,6 @@ function readJsonBody(req) {
       reject(Object.assign(new Error('Failed to read request body'), { status: 400 }))
     })
   })
-}
-
-function resolveUser(req) {
-  if (!trustProxy) {
-    return {
-      userKey: 'local-dev',
-      slackUserId: 'local-dev',
-      slackTeamId: 'local',
-      slackName: 'Local Developer',
-    }
-  }
-  const slackUserId = String(req.headers['x-hawk-slack-user'] || '').trim()
-  const slackTeamId = String(req.headers['x-hawk-slack-team'] || '').trim()
-  if (!slackUserId) return null
-  if (expectedTeamId && slackTeamId !== expectedTeamId) return null
-  const slackName =
-    String(
-      req.headers['x-hawk-slack-name'] ||
-        req.headers['x-hawk-user-name'] ||
-        req.headers['x-hawk-slack-display-name'] ||
-        '',
-    ).trim() || slackUserId
-  return {
-    userKey: `${slackTeamId}:${slackUserId}`,
-    slackUserId,
-    slackTeamId,
-    slackName,
-  }
 }
 
 function resolveUserKey(req) {

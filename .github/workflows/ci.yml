@@ -24,11 +24,14 @@ jobs:
         working-directory: site
       - run: npm run build
         working-directory: site
+      - run: npm ci
       - name: Validate Hawk app contract
         run: node scripts/deploy-check.mjs --contract >/dev/null
       - name: Test server progress store
         run: node --test server/test_progress.mjs
       - name: Test lessons MCP server
         run: node --test server/test_mcp.mjs
+      - name: Test gateway identity
+        run: node --test server/test_identity.mjs
       - name: Test Python runner
         run: python3 -m unittest discover -t . -s runner -p "test_*.py" -v
