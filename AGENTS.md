@@ -70,7 +70,9 @@ folder until it's restarted.
   read-only MCP endpoint at `/mcp`; never add progress, names or code runs to it.
   `server/parse-lessons.mjs` turns READMEs into numbered lessons and pages for
   both this and the site, so page numbers always agree. Test with
-  `node --test server/test_mcp.mjs`.
+  `node --test server/test_mcp.mjs`. `server/identity.mjs` reads the signed-in
+  member through `hawk-kit`, which all Hawk apps share, so run `npm ci` at the
+  repo root once before starting the server.
 - `site/` — the React + TypeScript + Vite app. See `site/README.md` for the
   Vite/Oxlint template notes.
 
